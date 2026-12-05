@@ -2,24 +2,49 @@
 pipeline {
     agent any
 
-   
+    environment {
+        DOCKER_IMAGE = 'rashmi2122/jenkins-java-app'
+        DOCKER_CREDENTIALS = 'dockerhub-credentials'
+    }
+
     stages {
 
-        stage('Git Checkout') {
+        stage('Checkout') {
             steps {
-                echo 'Fetching code from GitHub'
-                checkout scm
+                git branch: 'main',
+                    url: 'https://github.com/rashmi-mohan/sonar.git'
             }
         }
 
-      
-
-        stage('SonarQube Analysis') {
+        stage('Build Application') {
             steps {
-                echo 'Running SonarQube Analysis'
+                bat 'mvn clean package'
+            }
+        }
 
-                withSonarQubeEnv('SonarQube-Local') {
-                    bat 'mvn sonar:sonar -Dsonar.projectKey=Jenkins-Calculator'
+        stage('Build Docker Image') {
+            steps {
+                script {
+                    docker.build("${DOCKER_IMAGE}:${BUILD_NUMBER}")
+                }
+            }
+        }
+
+        stage('Push Docker Image') {
+            steps {
+                script {
+                    docker.withRegistry(
+                        'https://index.docker.io/v1/',
+                        DOCKER_CREDENTIALS
+                    ) {
+                        docker.image(
+                            "${DOCKER_IMAGE}:${BUILD_NUMBER}"
+                        ).push()
+
+                        docker.image(
+                            "${DOCKER_IMAGE}:${BUILD_NUMBER}"
+                        ).push('latest')
+                    }
                 }
             }
         }
@@ -27,11 +52,11 @@ pipeline {
 
     post {
         success {
-            echo 'Build and SonarQube Analysis Successful!'
+            echo 'Docker image successfully pushed to Docker Hub!'
         }
 
         failure {
-            echo 'Build Failed. Check Console Output.'
+            echo 'Pipeline execution failed!'
         }
     }
 }
