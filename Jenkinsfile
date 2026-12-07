@@ -1,4 +1,3 @@
-
 pipeline {
     agent any
 
@@ -25,7 +24,7 @@ pipeline {
         stage('Build Docker Image') {
             steps {
                 script {
-                    docker.build("${DOCKER_IMAGE}:${BUILD_NUMBER}")
+                    def appImage = docker.build("${DOCKER_IMAGE}:${BUILD_NUMBER}")
                 }
             }
         }
@@ -35,15 +34,12 @@ pipeline {
                 script {
                     docker.withRegistry(
                         'https://index.docker.io/v1/',
-                        DOCKER_CREDENTIALS
+                        "${DOCKER_CREDENTIALS}"
                     ) {
-                        docker.image(
-                            "${DOCKER_IMAGE}:${BUILD_NUMBER}"
-                        ).push()
+                        def appImage = docker.image("${DOCKER_IMAGE}:${BUILD_NUMBER}")
 
-                        docker.image(
-                            "${DOCKER_IMAGE}:${BUILD_NUMBER}"
-                        ).push('latest')
+                        appImage.push()
+                        appImage.push('latest')
                     }
                 }
             }
@@ -57,6 +53,10 @@ pipeline {
 
         failure {
             echo 'Pipeline execution failed!'
+        }
+
+        always {
+            echo 'Pipeline execution completed.'
         }
     }
 }
